@@ -21,6 +21,18 @@ const nextConfig: NextConfig = {
         destination: '/?view=takeaway',
       },
       {
+        source: '/manager',
+        destination: '/?view=manager',
+      },
+      {
+        source: '/catalog',
+        destination: '/?view=catalog',
+      },
+      {
+        source: '/handoff',
+        destination: '/?view=handoff',
+      },
+      {
         source: '/kitchen',
         destination: '/',
       },

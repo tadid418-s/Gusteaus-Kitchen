@@ -2,9 +2,12 @@
 
 import React, { Suspense } from 'react';
 import dynamic from 'next/dynamic';
-import { useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { CustomerDineInView } from './customer';
 import { TakeawayView } from './takeaway';
+import { ManagerDashboardView } from './manager';
+import { MenuCatalogView } from './catalog';
+import { PickupHandoffView } from './handoff';
 
 const KitchenDashboard = dynamic(() => import('./kitchen'), {
   ssr: false,
@@ -27,7 +30,13 @@ const KitchenDashboard = dynamic(() => import('./kitchen'), {
 function MainRouter() {
   const searchParams = useSearchParams();
   const table = searchParams?.get('table');
-  const view = searchParams?.get('view');
+  const pathname = usePathname();
+  // Rewrites like /manager -> /?view=manager keep the original URL in the browser,
+  // so fall back to the path segment when the query param is absent.
+  const pathView = pathname?.replace(/^\//, '');
+  const view =
+    searchParams?.get('view') ??
+    (pathView === 'manager' || pathView === 'catalog' || pathView === 'handoff' ? pathView : null);
   const mode = searchParams?.get('mode');
 
   // 1. DINE-IN CUSTOMER VIEW (Table QR scans e.g. ?table=12 or /customer)
@@ -40,7 +49,12 @@ function MainRouter() {
     return <TakeawayView />;
   }
 
-  // 3. DEFAULT: KITCHEN DISPLAY SYSTEM & WAITSTAFF POS (the original working dashboard)
+  // 3. STAFF OPERATIONS SCREENS (?view=manager | catalog | handoff)
+  if (view === 'manager') return <ManagerDashboardView />;
+  if (view === 'catalog') return <MenuCatalogView />;
+  if (view === 'handoff') return <PickupHandoffView />;
+
+  // 4. DEFAULT: KITCHEN DISPLAY SYSTEM & WAITSTAFF POS (the original working dashboard)
   return <KitchenDashboard />;
 }
 
