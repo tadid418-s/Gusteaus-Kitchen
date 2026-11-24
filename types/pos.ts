@@ -4,6 +4,9 @@ export type OrderType = 'dine-in' | 'takeaway';
 export type TableStatus = 'empty' | 'seated' | 'waiting' | 'ready' | 'pending';
 export type PaymentMethod = 'cash' | 'card' | 'telebirr';
 
+/** Who placed an order: a waiter on the POS, or the guest via the table QR menu / online takeaway site. */
+export type OrderSource = 'waiter' | 'customer-qr' | 'customer-online';
+
 export interface Modifier {
   id: string;
   name: string;
@@ -40,6 +43,8 @@ export interface OrderTicket {
   paymentMethod?: PaymentMethod;
   waiterName?: string;
   claimedBy?: string;
+  orderedBy?: OrderSource;
+  customerName?: string;
 }
 
 export interface MenuItem {
@@ -59,4 +64,5 @@ export interface TableInfo {
   status: TableStatus;
   seats: number;
   currentOrderId?: string;
+  currentOrderSource?: OrderSource;
 }

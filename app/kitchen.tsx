@@ -10,6 +10,7 @@ import {
   TableInfo,
 } from '../types/pos';
 import { sounds } from '../lib/sound';
+import { subscribeToCustomerOrders } from '../lib/order-bridge';
 import { MENU_DATABASE, INITIAL_ORDERS, INITIAL_TABLES } from '../data/mock-data';
 import { Icons } from '../components/ui/Icons';
 import { OrderCard } from '../components/kds/OrderCard';
@@ -85,6 +86,31 @@ export default function KitchenDashboard() {
     }, 3500);
   };
 
+  // Guests who scan the table QR (or order online) send tickets straight here,
+  // without a waiter. They land as new tickets tagged "Customer via Table QR".
+  useEffect(() => {
+    return subscribeToCustomerOrders((ticket) => {
+      setOrders((prev) => (prev.some((o) => o.id === ticket.id) ? prev : [ticket, ...prev]));
+      if (ticket.type === 'dine-in') {
+        setTables((prev) =>
+          prev.map((t) =>
+            (ticket.tableId && t.id === ticket.tableId) ||
+            (ticket.tableNumber && t.label.toLowerCase() === ticket.tableNumber.toLowerCase())
+              ? { ...t, status: 'waiting', currentOrderId: ticket.id, currentOrderSource: ticket.orderedBy }
+              : t
+          )
+        );
+      }
+      sounds.playNewOrder();
+      setToastMessage(
+        ticket.type === 'dine-in'
+          ? `${ticket.tableNumber} ordered by the customer via table QR (${ticket.orderNumber}).`
+          : `Online takeaway ${ticket.orderNumber} placed by the customer.`
+      );
+      setTimeout(() => setToastMessage(null), 3500);
+    });
+  }, []);
+
   const selectedOrder = useMemo(() => {
     return orders.find((o) => o.id === selectedOrderId) || null;
   }, [orders, selectedOrderId]);
@@ -148,6 +174,7 @@ export default function KitchenDashboard() {
           ...t,
           status: newStatus,
           currentOrderId: clearOrderLink ? undefined : order.id,
+          currentOrderSource: clearOrderLink ? undefined : order.orderedBy ?? 'waiter',
         };
       })
     );
@@ -194,13 +221,14 @@ export default function KitchenDashboard() {
       items: [],
       paymentStatus: 'pending',
       waiterName: 'Sakib Mahamud',
+      orderedBy: 'waiter',
     };
 
     setOrders((prev) => [newDraft, ...prev]);
     setSelectedOrderId(newOrderId);
     setTables((prev) =>
       prev.map((t) =>
-        t.id === tableId ? { ...t, status: 'seated', currentOrderId: newOrderId } : t
+        t.id === tableId ? { ...t, status: 'seated', currentOrderId: newOrderId, currentOrderSource: 'waiter' } : t
       )
     );
     setWaiterActiveTab('menu');
@@ -219,6 +247,7 @@ export default function KitchenDashboard() {
       items: [],
       paymentStatus: 'pending',
       waiterName: 'Sakib Mahamud',
+      orderedBy: 'waiter',
     };
 
     setOrders((prev) => [newDraft, ...prev]);
@@ -424,6 +453,7 @@ export default function KitchenDashboard() {
       isNewArrival: true,
       paymentStatus: 'pending',
       waiterName: 'Jean-Luc',
+      orderedBy: 'waiter',
       items: [
         {
           id: `item-gen-${Date.now()}`,

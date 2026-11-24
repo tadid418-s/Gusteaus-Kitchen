@@ -13,6 +13,7 @@ import {
 import { OrderTicket, OrderStatus } from '../types/pos';
 import { CUSTOMER_MENU, CUSTOMER_TRANSLATIONS } from '../data/customer-menu';
 import { sounds } from '../lib/sound';
+import { sendCustomerOrderToKitchen } from '../lib/order-bridge';
 import { Icons } from '../components/ui/Icons';
 import { CustomerHeader } from '../components/customer/CustomerHeader';
 import { BottomNav, CustomerTab } from '../components/customer/BottomNav';
@@ -358,6 +359,7 @@ export function TakeawayView() {
       status: 'new',
       notes: orderNotes.trim() || undefined,
       estimatedMinutes: pickupSlot === 'asap' ? 25 : 45,
+      orderedBy: 'customer-online',
     };
 
     if (paymentChoice === 'telebirr') {
@@ -375,6 +377,7 @@ export function TakeawayView() {
 
   const completeTakeawayOrderPlacement = (finalOrder: CustomerOrder) => {
     sounds.playNewOrder();
+    sendCustomerOrderToKitchen(finalOrder);
 
     setOrders((prev) => {
       const updated = [finalOrder, ...prev];

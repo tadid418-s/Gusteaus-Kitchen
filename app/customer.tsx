@@ -13,6 +13,7 @@ import {
 import { OrderTicket, OrderStatus, PaymentMethod } from '../types/pos';
 import { CUSTOMER_MENU, CUSTOMER_TRANSLATIONS } from '../data/customer-menu';
 import { sounds } from '../lib/sound';
+import { sendCustomerOrderToKitchen } from '../lib/order-bridge';
 import { Icons } from '../components/ui/Icons';
 import { CustomerHeader } from '../components/customer/CustomerHeader';
 import { BottomNav, CustomerTab } from '../components/customer/BottomNav';
@@ -350,6 +351,7 @@ export function CustomerDineInView({ initialTable }: CustomerViewProps) {
       status: 'new',
       notes: orderNotes.trim() || undefined,
       estimatedMinutes: 20,
+      orderedBy: 'customer-qr',
     };
 
     if (paymentChoice === 'telebirr') {
@@ -365,6 +367,8 @@ export function CustomerDineInView({ initialTable }: CustomerViewProps) {
 
   const completeOrderPlacement = (finalOrder: CustomerOrder) => {
     sounds.playNewOrder();
+    // Send straight to the kitchen; no waiter involved for table QR orders.
+    sendCustomerOrderToKitchen(finalOrder);
 
     setOrders((prev) => {
       const updated = [finalOrder, ...prev];
@@ -1248,6 +1252,9 @@ export function CustomerDineInView({ initialTable }: CustomerViewProps) {
                       <h2 className="text-xl font-black text-[#2B2623] tracking-tight">
                         {activeOrder.tableNumber}
                       </h2>
+                      <p className="mt-0.5 mb-1 inline-flex items-center gap-1 rounded-full bg-violet-50 border border-violet-200/70 px-2 py-0.5 text-[10px] font-bold text-violet-700">
+                        📱 Ordered by you via Table QR
+                      </p>
                       <p className="text-xs text-stone-500 font-medium">
                         {activeOrder.items.length} dishes ·{' '}
                         <span className="capitalize font-bold text-stone-700">

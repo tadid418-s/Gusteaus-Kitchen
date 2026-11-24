@@ -4,6 +4,7 @@ import React, { useState, useEffect, memo } from 'react';
 import Image from 'next/image';
 import { OrderTicket, RoleMode, PaymentMethod } from '../../types/pos';
 import { formatClockTime } from '../../lib/utils';
+import { OrderSourceBadge } from '../ui/OrderSourceBadge';
 import { Icons } from '../ui/Icons';
 
 interface OrderDetailPanelProps {
@@ -110,6 +111,13 @@ const OrderDetailPanelComponent: React.FC<OrderDetailPanelProps> = ({
             </div>
             <div className="flex items-center gap-3">
               <p className="text-xs text-stone-400 font-mono">{order.orderNumber}</p>
+              {!isDraft && (
+                <OrderSourceBadge
+                  source={order.orderedBy}
+                  waiterName={order.waiterName}
+                  customerName={order.customerName}
+                />
+              )}
               {role === 'waiter' && isDraft && onChangeTable && (
                 <button
                   type="button"

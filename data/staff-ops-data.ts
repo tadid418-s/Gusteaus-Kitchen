@@ -15,6 +15,8 @@ export interface FloorTable {
   seatedMins?: number;
   ticket?: { qty: number; name: string; nameAm?: string; priceETB: number }[];
   alert?: string;
+  /** Who placed the current order: the waiter, or the guest via the table QR menu. */
+  orderedBy?: 'waiter' | 'customer-qr';
 }
 
 export const FLOOR_ZONES: { id: FloorTable['zone']; name: string; nameAm: string; range: string }[] = [
@@ -25,7 +27,7 @@ export const FLOOR_ZONES: { id: FloorTable['zone']; name: string; nameAm: string
 
 export const FLOOR_TABLES: FloorTable[] = [
   { id: 'T-01', label: 'T-01', zone: 'main', status: 'available', detail: '4 Seats • Sanitized', seats: 4 },
-  { id: 'T-02', label: 'T-02', zone: 'main', status: 'eating', detail: 'Eating (28m)', amountETB: 640, server: 'Selam', seats: 4, seatedMins: 28 },
+  { id: 'T-02', label: 'T-02', zone: 'main', status: 'eating', detail: 'Eating (28m)', amountETB: 640, server: 'Selam', seats: 4, seatedMins: 28, orderedBy: 'customer-qr' },
   { id: 'T-03', label: 'T-03', zone: 'main', status: 'available', detail: '2 Seats • Ready', seats: 2 },
   { id: 'T-04', label: 'T-04', zone: 'main', status: 'prep', detail: 'Prep (12m)', amountETB: 480, server: 'Fasil', seats: 4, seatedMins: 12 },
   { id: 'T-05', label: 'T-05', zone: 'main', status: 'available', detail: '4 Seats • Ready', seats: 4 },
@@ -40,6 +42,7 @@ export const FLOOR_TABLES: FloorTable[] = [
     server: 'Yohannes',
     seats: 4,
     seatedMins: 24,
+    orderedBy: 'customer-qr',
     ticket: [
       { qty: 2, name: 'Crispy Berbere Fried Chicken', nameAm: 'የበርበሬ ዶሮ', priceETB: 840 },
       { qty: 1, name: 'Doro Wat Agelgil w/ Ayib & Gomen', priceETB: 310 },
@@ -51,7 +54,7 @@ export const FLOOR_TABLES: FloorTable[] = [
   { id: 'T-09', label: 'T-09', zone: 'main', status: 'bill', detail: 'Bill Printed', amountETB: 890, server: 'Yohannes', seats: 4, seatedMins: 52 },
   { id: 'T-10', label: 'T-10', zone: 'main', status: 'eating', detail: 'Eating (19m)', amountETB: 780, server: 'Meron', seats: 4, seatedMins: 19 },
   { id: 'T-11', label: 'T-11', zone: 'terrace', status: 'eating', detail: 'Eating', amountETB: 1400, server: 'Fasil', seats: 4, seatedMins: 31 },
-  { id: 'T-12', label: 'T-12', zone: 'terrace', status: 'eating', detail: 'Eating', amountETB: 920, server: 'Selam', seats: 2, seatedMins: 22 },
+  { id: 'T-12', label: 'T-12', zone: 'terrace', status: 'eating', detail: 'Eating', amountETB: 920, server: 'Selam', seats: 2, seatedMins: 22, orderedBy: 'customer-qr' },
   { id: 'T-13', label: 'T-13', zone: 'terrace', status: 'reserved', detail: 'Reserved • 14:00 PM', seats: 4 },
   { id: 'T-14', label: 'T-14', zone: 'terrace', status: 'eating', detail: 'Eating', amountETB: 540, server: 'Meron', seats: 2, seatedMins: 14 },
   { id: 'T-15', label: 'T-15', zone: 'terrace', status: 'bill', detail: 'Bill Due', amountETB: 1610, server: 'Selam', seats: 6, seatedMins: 48 },
@@ -81,14 +84,15 @@ export const PAYMENT_LOG: {
   where: string;
   time: string;
   method: PaymentMethodLabel;
+  orderedBy: 'Waiter' | 'Customer (QR)' | 'Customer (Online)';
   summary: string;
   totalETB: number;
   status: 'Paid' | 'Pending';
 }[] = [
-  { ticket: '#BGS-114', where: 'T-06', time: '13:41 PM', method: 'Telebirr QR', summary: '2x Berbere Crispy, 1x Ayib', totalETB: 1120, status: 'Paid' },
-  { ticket: '#BGS-113', where: 'Pickup #18', time: '13:38 PM', method: 'Cash Register', summary: '1x Whole Roast Feast, 4x Sodas', totalETB: 2340, status: 'Paid' },
-  { ticket: '#BGS-112', where: 'T-15', time: '13:36 PM', method: 'CBE Birr', summary: '3x Doro Wat, 3x Injera Ext.', totalETB: 1610, status: 'Pending' },
-  { ticket: '#BGS-111', where: 'T-11', time: '13:32 PM', method: 'Telebirr QR', summary: '2x Agelgil Combo, Awaze Glaze', totalETB: 1400, status: 'Paid' },
+  { ticket: '#BGS-114', where: 'T-06', time: '13:41 PM', method: 'Telebirr QR', orderedBy: 'Customer (QR)', summary: '2x Berbere Crispy, 1x Ayib', totalETB: 1120, status: 'Paid' },
+  { ticket: '#BGS-113', where: 'Pickup #18', time: '13:38 PM', method: 'Cash Register', orderedBy: 'Customer (Online)', summary: '1x Whole Roast Feast, 4x Sodas', totalETB: 2340, status: 'Paid' },
+  { ticket: '#BGS-112', where: 'T-15', time: '13:36 PM', method: 'CBE Birr', orderedBy: 'Waiter', summary: '3x Doro Wat, 3x Injera Ext.', totalETB: 1610, status: 'Pending' },
+  { ticket: '#BGS-111', where: 'T-11', time: '13:32 PM', method: 'Telebirr QR', orderedBy: 'Waiter', summary: '2x Agelgil Combo, Awaze Glaze', totalETB: 1400, status: 'Paid' },
 ];
 
 // Hourly sales curve (11:00 -> 16:00), today vs yesterday, in ETB.

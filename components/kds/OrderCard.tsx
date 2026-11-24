@@ -5,6 +5,7 @@ import { OrderTicket, RoleMode } from '../../types/pos';
 import { DishStatusPhoto } from '../ui/DishStatusPhoto';
 import { TimerBadge } from '../ui/TimerBadge';
 import { Icons } from '../ui/Icons';
+import { OrderSourceBadge } from '../ui/OrderSourceBadge';
 
 interface OrderCardProps {
   order: OrderTicket;
@@ -152,9 +153,12 @@ const OrderCardComponent: React.FC<OrderCardProps> = ({
                 {heroItem?.category || 'Single dish'}
               </p>
             )}
-            {order.waiterName && (
-              <p className="text-[11px] text-stone-400 font-normal truncate">Server · {order.waiterName}</p>
-            )}
+            <OrderSourceBadge
+              source={order.orderedBy}
+              waiterName={order.waiterName}
+              customerName={order.customerName}
+              className="mt-0.5"
+            />
           </div>
         </div>
 

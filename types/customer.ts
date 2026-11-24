@@ -1,4 +1,4 @@
-import { Modifier, OrderStatus, PaymentMethod } from './pos';
+import { Modifier, OrderSource, OrderStatus, PaymentMethod } from './pos';
 
 export type Language = 'en' | 'am';
 
@@ -62,4 +62,5 @@ export interface CustomerOrder {
   status: OrderStatus; // 'new' | 'preparing' | 'ready' | 'served'
   notes?: string;
   estimatedMinutes?: number;
+  orderedBy?: OrderSource;
 }

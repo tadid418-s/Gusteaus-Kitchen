@@ -303,11 +303,12 @@ export function ManagerDashboardView() {
             </button>
           </div>
           <div className="mt-3 overflow-x-auto">
-            <table className="w-full text-sm min-w-[520px]">
+            <table className="w-full text-sm min-w-[640px]">
               <thead>
                 <tr className="text-left text-[10px] uppercase tracking-wider text-[#8A6F66]">
                   <th className="py-2 font-bold">Ticket / Table</th>
                   <th className="py-2 font-bold">Method</th>
+                  <th className="py-2 font-bold">Ordered By</th>
                   <th className="py-2 font-bold">Items Summary</th>
                   <th className="py-2 font-bold text-right">Total</th>
                   <th className="py-2 font-bold text-right">Status</th>
@@ -328,6 +329,15 @@ export function ManagerDashboardView() {
                         <span className="inline-flex items-center gap-1.5">
                           <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />
                           {p.method}
+                        </span>
+                      </td>
+                      <td className="py-2.5 text-[11px] font-semibold">
+                        <span
+                          className={`rounded-full px-2 py-0.5 ${
+                            p.orderedBy === 'Waiter' ? 'bg-[#F1E2D8] text-[#5C4740]' : 'bg-[#EFE8FA] text-[#6B4FA0]'
+                          }`}
+                        >
+                          {p.orderedBy === 'Waiter' ? '🧑‍🍳' : p.orderedBy === 'Customer (QR)' ? '📱' : '🌐'} {p.orderedBy}
                         </span>
                       </td>
                       <td className="py-2.5 text-xs text-[#5C4740]">{p.summary}</td>
@@ -378,6 +388,11 @@ function TableTile({ table, selected, onSelect }: { table: FloorTable; selected:
         <span className={`w-2 h-2 rounded-full ${s.dot}`} />
       </span>
       <span className={`block text-[11px] font-bold ${s.text}`}>{table.detail}</span>
+      {table.orderedBy && (
+        <span className="block text-[10px] font-semibold text-[#6B4FA0]">
+          {table.orderedBy === 'customer-qr' ? '📱 Guest via QR' : '🧑‍🍳 Waiter order'}
+        </span>
+      )}
       {table.amountETB !== undefined && (
         <span className="block text-[10px] text-[#5C4740]">
           {table.amountETB.toLocaleString()} ETB{table.server ? ` • ${table.server}` : ''}
@@ -417,6 +432,17 @@ function TableDetail({ table, onAction }: { table: FloorTable; onAction: (msg: s
           </span>
           <span className="text-[10px] font-bold text-[#1F6B3A] bg-[#E3F1E6] rounded-full px-2 py-0.5">Notified 2m ago</span>
         </div>
+      )}
+
+      {table.orderedBy && (
+        <p className="mt-3 rounded-xl bg-white px-3 py-2 text-xs">
+          <span className="text-[#8A6F66]">Ordered by: </span>
+          <b className={table.orderedBy === 'customer-qr' ? 'text-[#6B4FA0]' : ''}>
+            {table.orderedBy === 'customer-qr'
+              ? `📱 Customer, via the ${table.label} QR menu (no waiter)`
+              : `🧑‍🍳 Waiter${table.server ? ` · ${table.server}` : ''}`}
+          </b>
+        </p>
       )}
 
       <div className="mt-3 rounded-xl bg-white p-3 flex-1">

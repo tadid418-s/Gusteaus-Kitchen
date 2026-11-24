@@ -133,6 +133,14 @@ const TableMapViewComponent: React.FC<TableMapViewProps> = ({
                 {table.label}
               </div>
 
+              {table.currentOrderId && table.status !== 'empty' && (
+                <span className="mb-1 text-[10px] font-bold opacity-80">
+                  {table.currentOrderSource && table.currentOrderSource !== 'waiter'
+                    ? '📱 Guest via QR'
+                    : '🧑‍🍳 Waiter'}
+                </span>
+              )}
+
               <span
                 className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full shadow-2xs ${pillClass}`}
               >

@@ -241,6 +241,8 @@ export const INITIAL_ORDERS: OrderTicket[] = [
     notes: 'Severe nut allergy on guest 2. Kitchen sanitization required.',
     paymentStatus: 'pending',
     waiterName: 'Colette',
+    orderedBy: 'customer-qr',
+    customerName: 'Hanna',
   },
   {
     id: 'ord-3',
@@ -351,7 +353,7 @@ export const INITIAL_TABLES: TableInfo[] = [
   { id: 't9', label: 'Table 09', status: 'ready', seats: 4, currentOrderId: 'ord-3' },
   { id: 't12', label: 'Table 12', status: 'waiting', seats: 6 },
   { id: 't16', label: 'Table 16', status: 'waiting', seats: 4, currentOrderId: 'ord-1' },
-  { id: 't24', label: 'Table 24', status: 'waiting', seats: 2, currentOrderId: 'ord-2' },
+  { id: 't24', label: 'Table 24', status: 'waiting', seats: 2, currentOrderId: 'ord-2', currentOrderSource: 'customer-qr' },
   { id: 't26', label: 'Table 26', status: 'pending', seats: 8, currentOrderId: 'ord-5' },
   { id: 't27', label: 'Table 27', status: 'empty', seats: 4 },
   { id: 't28', label: 'Table 28', status: 'seated', seats: 2 },
