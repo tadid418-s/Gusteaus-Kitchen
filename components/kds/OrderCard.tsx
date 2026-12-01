@@ -3,7 +3,6 @@
 import React, { useState, useMemo, memo } from 'react';
 import { OrderTicket, RoleMode } from '../../types/pos';
 import { DishStatusPhoto } from '../ui/DishStatusPhoto';
-import { TimerBadge } from '../ui/TimerBadge';
 import { Icons } from '../ui/Icons';
 
 interface OrderCardProps {
@@ -16,6 +15,24 @@ interface OrderCardProps {
   onClaimDelivery?: (orderId: string) => void;
 }
 
+// Lightweight inline timer — avoids importing TimerBadge so we can display
+// elapsed time as a plain stat value inside the stats strip.
+function useElapsed(placedAt: number) {
+  const [elapsed, setElapsed] = React.useState(() =>
+    Math.max(0, Math.floor((Date.now() - placedAt) / 1000))
+  );
+  React.useEffect(() => {
+    const id = setInterval(
+      () => setElapsed(Math.max(0, Math.floor((Date.now() - placedAt) / 1000))),
+      1000
+    );
+    return () => clearInterval(id);
+  }, [placedAt]);
+  const m = Math.floor(elapsed / 60);
+  const s = elapsed % 60;
+  return { minutes: m, label: `${m}m ${s.toString().padStart(2, '0')}s`, isOverdue: m >= 25, isWarm: m >= 15 };
+}
+
 const OrderCardComponent: React.FC<OrderCardProps> = ({
   order,
   role,
@@ -25,6 +42,7 @@ const OrderCardComponent: React.FC<OrderCardProps> = ({
   onClaimDelivery,
 }) => {
   const [isUpdating, setIsUpdating] = useState(false);
+  const timer = useElapsed(order.placedAt);
 
   const heroItem = order.items[0];
   const totalItemCount = order.items.reduce((acc, curr) => acc + curr.quantity, 0);
@@ -33,26 +51,41 @@ const OrderCardComponent: React.FC<OrderCardProps> = ({
   const isPreparing = order.status === 'preparing';
   const isReady = order.status === 'ready';
 
-  // Lighter, modern top accent bars
-  const topAccentClass = order.isOverdue
-    ? 'border-t-4 border-t-rose-400'
+  const { allAllergies, modifierCount } = useMemo(() => {
+    const allMods = order.items.flatMap((item) => item.modifiers || []);
+    return {
+      allAllergies: allMods.filter((m) => m.type === 'allergy'),
+      modifierCount: allMods.filter((m) => m.type !== 'allergy').length,
+    };
+  }, [order.items]);
+
+  // Gradient tint per status — aqua-to-cream palette that fits the bistro theme
+  const gradientClass = order.isOverdue
+    ? 'from-rose-50 via-white to-[#FAF6EE]'
     : isNew
-    ? 'border-t-4 border-t-sky-400 animate-pulse-new'
+    ? 'from-sky-50 via-white to-[#FAF6EE]'
     : isPreparing
-    ? 'border-t-4 border-t-amber-300'
-    : 'border-t-4 border-t-emerald-400';
+    ? 'from-amber-50 via-white to-[#FAF6EE]'
+    : 'from-emerald-50 via-white to-[#FAF6EE]';
+
+  // Top accent stripe colour
+  const accentColor = order.isOverdue
+    ? 'border-t-rose-400'
+    : isNew
+    ? 'border-t-sky-400'
+    : isPreparing
+    ? 'border-t-amber-400'
+    : 'border-t-emerald-400';
 
   const handleActionClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (isUpdating) return;
     setIsUpdating(true);
-
     if (role === 'waiter' && isReady && onClaimDelivery) {
       onClaimDelivery(order.id);
     } else {
       onAdvanceStage(order.id);
     }
-
     setTimeout(() => setIsUpdating(false), 300);
   };
 
@@ -63,62 +96,53 @@ const OrderCardComponent: React.FC<OrderCardProps> = ({
     }
   };
 
-  // Flatten and categorize modifiers
-  const { allAllergies, standardModifiers, orderSpecialRequests } = useMemo(() => {
-    const allMods = order.items.flatMap((item) => item.modifiers || []);
-    const allergies = allMods.filter((m) => m.type === 'allergy');
-    const standards = allMods.filter((m) => m.type !== 'allergy');
-    const reqs = order.items
-      .filter((item) => Boolean(item.specialRequest))
-      .map((item) => `${item.name}: ${item.specialRequest}`);
-
-    return {
-      allAllergies: allergies,
-      standardModifiers: standards,
-      orderSpecialRequests: reqs,
-    };
-  }, [order.items]);
-
-  const hasModifiersOrNotes = Boolean(
-    allAllergies.length > 0 ||
-      standardModifiers.length > 0 ||
-      orderSpecialRequests.length > 0 ||
-      order.notes
-  );
+  // Timer colour for the stat strip
+  const timerColor = timer.isOverdue
+    ? 'text-rose-600 font-bold'
+    : timer.isWarm
+    ? 'text-amber-700 font-semibold'
+    : 'text-stone-600';
 
   return (
     <article
       tabIndex={0}
       role="button"
       aria-pressed={isSelected}
-      aria-label={`Order ticket ${order.orderNumber} for ${order.tableNumber || 'Takeaway customer'}, status ${order.status}`}
+      aria-label={`Order ${order.orderNumber} for ${order.tableNumber || 'Takeaway'}, status ${order.status}`}
       onKeyDown={handleKeyDown}
       onClick={onSelect}
-      className={`group relative flex flex-col justify-between h-[340px] bistro-surface bistro-surface-hover rounded-2xl p-5 sm:p-5.5 cursor-pointer hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B4693A] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FAF6EE] ${topAccentClass} ${
-        isSelected ? 'ring-2 ring-[#B4693A] ring-offset-2 ring-offset-[#FAF6EE]' : ''
-      }`}
+      className={`group relative flex flex-col rounded-2xl overflow-hidden cursor-pointer
+        border border-stone-200/60 shadow-sm
+        hover:shadow-md hover:-translate-y-0.5
+        transition-all duration-200 ease-in-out
+        focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B4693A] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FAF6EE]
+        border-t-4 ${accentColor}
+        ${isSelected ? 'ring-2 ring-[#B4693A] ring-offset-2 ring-offset-[#FAF6EE]' : ''}
+        ${isNew ? 'animate-pulse-new' : ''}
+      `}
     >
-      <div>
-        {/* CARD TOP BAR (Fixed 28px height) */}
-        <div className="flex items-center justify-between gap-2.5 h-7 mb-3">
-          <div className="flex items-center gap-2 truncate">
-            <span
-              className={`px-2.5 py-0.5 rounded-full text-xs font-bold tracking-wide truncate ${
-                order.type === 'takeaway'
-                  ? 'bg-purple-50 text-purple-700 border border-purple-200/60'
-                  : 'bg-[#FAF6EE] text-[#2B2623] border border-stone-200/50'
-              }`}
-            >
-              {order.type === 'takeaway' ? 'Takeaway · Paid' : order.tableNumber || 'Dine-in'}
-            </span>
-            <span className="text-xs font-mono text-stone-400">{order.orderNumber}</span>
-          </div>
-          <TimerBadge placedAt={order.placedAt} />
+      {/* Gradient body */}
+      <div className={`flex flex-col flex-1 bg-gradient-to-b ${gradientClass} px-5 pt-5 pb-4 gap-3`}>
+
+        {/* ── TOP ROW: order number + type badge ── */}
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-mono font-bold text-stone-400 tracking-widest">
+            {order.orderNumber}
+          </span>
+          <span
+            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide ${
+              order.type === 'takeaway'
+                ? 'bg-purple-100 text-purple-700 border border-purple-200/60'
+                : 'bg-stone-100 text-stone-600 border border-stone-200/50'
+            }`}
+          >
+            {order.type === 'takeaway' ? 'Takeaway' : order.tableNumber || 'Dine-in'}
+          </span>
         </div>
 
-        {/* HERO PHOTO + DISH TITLE (Fixed 68px height) */}
-        <div className="flex items-center gap-3.5 my-1 h-[68px]">
-          <div className="relative flex-shrink-0">
+        {/* ── CENTRED HERO PHOTO ── */}
+        <div className="flex justify-center py-1">
+          <div className="relative">
             <DishStatusPhoto
               imageUrl={heroItem?.imageUrl}
               name={heroItem?.name || 'Dish'}
@@ -126,99 +150,68 @@ const OrderCardComponent: React.FC<OrderCardProps> = ({
               isOverdue={order.isOverdue}
               size="md"
             />
-            {heroItem && (
-              <span
-                aria-label={`Quantity: ${heroItem.quantity}`}
-                className="absolute -bottom-1 -right-1 bg-[#2B2623] text-white text-[11px] font-bold px-2 py-0.5 rounded-full shadow-xs"
-              >
-                x{heroItem.quantity}
+            {/* quantity bubble */}
+            {heroItem && heroItem.quantity > 1 && (
+              <span className="absolute -bottom-1 -right-1 bg-[#2B2623] text-white text-[11px] font-bold px-2 py-0.5 rounded-full shadow-sm">
+                ×{heroItem.quantity}
               </span>
             )}
           </div>
+        </div>
 
-          <div className="flex-1 min-w-0 space-y-0.5">
-            <h4
-              title={heroItem?.name}
-              className="text-base sm:text-lg font-extrabold text-[#2B2623] tracking-tight leading-snug line-clamp-2"
-            >
-              {heroItem?.quantity}x {heroItem?.name}
-            </h4>
-            {order.items.length > 1 ? (
-              <p className="text-xs font-semibold text-[#B4693A] truncate">
-                +{order.items.length - 1} more dish{order.items.length - 1 > 1 ? 'es' : ''} ({totalItemCount} total)
-              </p>
-            ) : (
-              <p className="text-xs text-stone-400 font-normal truncate">
-                {heroItem?.category || 'Single dish'}
-              </p>
-            )}
-            {order.waiterName && (
-              <p className="text-[11px] text-stone-400 font-normal truncate">Server · {order.waiterName}</p>
-            )}
+        {/* ── DISH NAME + OVERFLOW COUNT ── */}
+        <div className="text-center space-y-0.5">
+          <h4 className="text-base font-extrabold text-[#2B2623] tracking-tight leading-snug line-clamp-1">
+            {heroItem?.name || 'Unknown dish'}
+          </h4>
+          <p className="text-xs text-stone-400 font-medium">
+            {order.items.length > 1
+              ? `+${order.items.length - 1} more · ${totalItemCount} items total`
+              : heroItem?.category || 'Single dish'}
+          </p>
+        </div>
+
+        {/* ── PILL TAGS ROW: allergy badges only (most critical info) ── */}
+        {allAllergies.length > 0 && (
+          <div className="flex flex-wrap justify-center gap-1.5">
+            {allAllergies.map((a) => (
+              <span
+                key={a.id}
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500 text-white shadow-sm"
+              >
+                <Icons.AlertTriangle />
+                {a.name.toUpperCase()}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {/* ── HORIZONTAL STATS STRIP ── */}
+        <div className="flex items-stretch divide-x divide-stone-200/70 bg-white/60 border border-stone-200/50 rounded-xl overflow-hidden">
+          {/* Timer */}
+          <div className="flex-1 flex flex-col items-center justify-center py-2.5 gap-0.5">
+            <span suppressHydrationWarning className={`text-sm font-mono tabular-nums ${timerColor}`}>
+              {timer.label}
+            </span>
+            <span className="text-[10px] text-stone-400 font-medium uppercase tracking-wider">Time</span>
+          </div>
+
+          {/* Item count */}
+          <div className="flex-1 flex flex-col items-center justify-center py-2.5 gap-0.5">
+            <span className="text-sm font-bold text-[#2B2623]">{totalItemCount}</span>
+            <span className="text-[10px] text-stone-400 font-medium uppercase tracking-wider">Items</span>
+          </div>
+
+          {/* Modifier / note count */}
+          <div className="flex-1 flex flex-col items-center justify-center py-2.5 gap-0.5">
+            <span className={`text-sm font-bold ${modifierCount > 0 ? 'text-[#B4693A]' : 'text-stone-400'}`}>
+              {modifierCount > 0 ? modifierCount : '—'}
+            </span>
+            <span className="text-[10px] text-stone-400 font-medium uppercase tracking-wider">Mods</span>
           </div>
         </div>
 
-        {/* STANDARDIZED MODIFIERS SLOT (Strictly 88px tall so 2nd additions never expand the card) */}
-        <div className="h-[88px] max-h-[88px] my-2.5 p-2.5 rounded-xl bg-stone-50/80 border border-stone-200/50 flex flex-col justify-start overflow-y-auto scrollbar-thin space-y-1.5">
-          {hasModifiersOrNotes ? (
-            <>
-              {/* Allergy alert badges first */}
-              {allAllergies.length > 0 && (
-                <div className="flex flex-wrap gap-1">
-                  {allAllergies.map((allergy) => (
-                    <span
-                      key={allergy.id}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-500 text-white shadow-2xs"
-                    >
-                      <Icons.AlertTriangle />
-                      <span>{allergy.name.toUpperCase()}</span>
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {/* Additions & Removals chips */}
-              {standardModifiers.length > 0 && (
-                <div className="flex flex-wrap gap-1">
-                  {standardModifiers.map((mod) => (
-                    <span
-                      key={mod.id}
-                      className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold ${
-                        mod.type === 'removal'
-                          ? 'bg-rose-50 text-rose-700 border border-rose-200/50'
-                          : 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
-                      }`}
-                    >
-                      {mod.type === 'removal' ? '✕' : '+'} {mod.name}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {/* Special Requests */}
-              {orderSpecialRequests.length > 0 && (
-                <p className="text-[11px] italic text-amber-900 leading-tight truncate" title={orderSpecialRequests.join(', ')}>
-                  <span className="font-semibold not-italic">Req:</span> &ldquo;{orderSpecialRequests.join(', ')}&rdquo;
-                </p>
-              )}
-
-              {/* General Order Notes */}
-              {order.notes && (
-                <p className="text-[11px] italic text-stone-500 leading-tight truncate" title={order.notes}>
-                  <span className="font-semibold not-italic">Note:</span> &ldquo;{order.notes}&rdquo;
-                </p>
-              )}
-            </>
-          ) : (
-            <div className="h-full flex items-center justify-center text-[11px] text-stone-400 italic">
-              Standard bistro recipe · No custom notes
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* FULL-WIDTH STANDARDIZED ACTION/STATUS BAR (Exact 56px height across every card) */}
-      <div className="mt-2">
+        {/* ── ACTION BUTTON ── */}
         {role === 'chef' ? (
           isNew ? (
             <button
@@ -226,26 +219,26 @@ const OrderCardComponent: React.FC<OrderCardProps> = ({
               onClick={handleActionClick}
               disabled={isUpdating}
               aria-label={`Start preparing ticket ${order.orderNumber}`}
-              className="w-full h-14 rounded-xl bg-sky-500 hover:bg-sky-600 hover:-translate-y-0.5 active:translate-y-0 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-xs transition-all duration-200 ease-in-out cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B4693A] focus-visible:ring-offset-2"
+              className="w-full h-11 rounded-xl bg-sky-500 hover:bg-sky-600 active:scale-[0.98] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B4693A] focus-visible:ring-offset-1"
             >
               <Icons.ChefHat />
-              <span>{isUpdating ? 'Firing order...' : 'Start Preparing'}</span>
+              <span>{isUpdating ? 'Firing…' : 'Start Preparing'}</span>
             </button>
           ) : isPreparing ? (
             <button
               type="button"
               onClick={handleActionClick}
               disabled={isUpdating}
-              aria-label={`Mark ticket ${order.orderNumber} as ready for pickup`}
-              className="w-full h-14 rounded-xl bg-amber-500 hover:bg-amber-600 hover:-translate-y-0.5 active:translate-y-0 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-xs transition-all duration-200 ease-in-out cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B4693A] focus-visible:ring-offset-2"
+              aria-label={`Mark ticket ${order.orderNumber} as ready`}
+              className="w-full h-11 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-[0.98] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B4693A] focus-visible:ring-offset-1"
             >
               <Icons.Check />
-              <span>{isUpdating ? 'Plating...' : 'Mark Ready'}</span>
+              <span>{isUpdating ? 'Plating…' : 'Mark Ready'}</span>
             </button>
           ) : (
-            <div className="w-full h-14 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200/60 font-semibold text-xs flex items-center justify-center gap-2">
+            <div className="w-full h-11 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/60 font-semibold text-xs flex items-center justify-center gap-2">
               <Icons.Check />
-              <span>Waiting on the pass for a runner</span>
+              <span>On the pass · awaiting runner</span>
             </div>
           )
         ) : isReady ? (
@@ -254,25 +247,25 @@ const OrderCardComponent: React.FC<OrderCardProps> = ({
             onClick={handleActionClick}
             disabled={isUpdating}
             aria-label={`Claim delivery for order ${order.orderNumber}`}
-            className="w-full h-14 rounded-xl bg-emerald-500 hover:bg-emerald-600 hover:-translate-y-0.5 active:translate-y-0 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-xs transition-all duration-200 ease-in-out cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B4693A] focus-visible:ring-offset-2"
+            className="w-full h-11 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:scale-[0.98] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B4693A] focus-visible:ring-offset-1"
           >
             <Icons.PackageCheck />
-            <span>{isUpdating ? 'Claiming...' : 'Claim Delivery'}</span>
+            <span>{isUpdating ? 'Claiming…' : 'Claim Delivery'}</span>
           </button>
         ) : order.paymentStatus === 'paid' ? (
-          <div className="w-full h-14 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200/60 font-semibold text-xs flex items-center justify-center gap-2">
+          <div className="w-full h-11 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/60 font-semibold text-xs flex items-center justify-center gap-2">
             <Icons.Check />
-            <span>Settled via {(order.paymentMethod || 'cash').toUpperCase()} · Tap for receipt</span>
+            <span>Settled · {(order.paymentMethod || 'cash').toUpperCase()}</span>
           </div>
         ) : order.status === 'served' ? (
-          <div className="w-full h-14 rounded-xl bg-rose-50 text-rose-700 border border-rose-200/60 font-semibold text-xs flex items-center justify-center gap-2">
+          <div className="w-full h-11 rounded-xl bg-rose-50 text-rose-700 border border-rose-200/60 font-semibold text-xs flex items-center justify-center gap-2">
             <Icons.CreditCard />
-            <span>At table · Tap to settle &amp; print receipt</span>
+            <span>Tap to settle &amp; print receipt</span>
           </div>
         ) : (
-          <div className="w-full h-14 rounded-xl bg-[#FAF6EE] text-stone-500 border border-stone-200/50 font-medium text-xs flex items-center justify-center gap-2">
+          <div className="w-full h-11 rounded-xl bg-[#FAF6EE] text-stone-500 border border-stone-200/50 font-medium text-xs flex items-center justify-center gap-2">
             <Icons.Clock />
-            <span>{isPreparing ? 'On the fire in kitchen' : 'Queued with kitchen'}</span>
+            <span>{isPreparing ? 'On the fire' : 'Queued · kitchen'}</span>
           </div>
         )}
       </div>
