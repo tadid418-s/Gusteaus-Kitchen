@@ -2,51 +2,17 @@
 
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
-import { MENU_DATABASE } from '../data/mock-data';
-import { MenuItem, Modifier } from '../types/pos';
-
-// ─── Extended types ───────────────────────────────────────────────────────────
-
-interface PriceHistoryEntry { price: number; date: string }
-
-type ItemStatus = 'published' | 'draft' | 'archived';
-type DietaryTag = 'spicy' | 'vegetarian' | 'vegan' | 'gluten-free' | 'popular' | 'new' | 'contains-nuts';
-
-interface AdminItem extends MenuItem {
-  available: boolean;
-  status: ItemStatus;
-  soldOut: boolean;
-  discountedPrice?: number;
-  discountPct?: number;
-  priceHistory: PriceHistoryEntry[];
-  description: string;
-  prepTimeMinutes: number;
-  availableQty?: number;
-  ingredients: string[];
-  tags: DietaryTag[];
-  sizes: { label: string; price: number }[];
-  sortOrder: number;
-}
+import { Modifier } from '../types/pos';
+import {
+  useAdminMenu,
+  menuStore,
+  AdminItem,
+  ItemStatus,
+  DietaryTag,
+  PriceHistoryEntry,
+} from '../lib/menuStore';
 
 type AdminTab = 'overview' | 'menu';
-
-// ─── Seed factory ─────────────────────────────────────────────────────────────
-
-function seedItem(m: MenuItem, idx: number): AdminItem {
-  return {
-    ...m,
-    available: true,
-    status: 'published',
-    soldOut: false,
-    priceHistory: [],
-    description: '',
-    prepTimeMinutes: 15,
-    ingredients: [],
-    tags: m.popular ? ['popular'] : [],
-    sizes: [],
-    sortOrder: idx,
-  };
-}
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -769,11 +735,10 @@ function BulkBar({
 
 interface MenuTabProps {
   items: AdminItem[];
-  setItems: React.Dispatch<React.SetStateAction<AdminItem[]>>;
   showToast: (msg: string) => void;
 }
 
-function MenuTab({ items, setItems, showToast }: MenuTabProps) {
+function MenuTab({ items, showToast }: MenuTabProps) {
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState<'all' | ItemStatus>('all');
@@ -819,7 +784,6 @@ function MenuTab({ items, setItems, showToast }: MenuTabProps) {
       subcategory: form.subcategory,
       price: basePrice,
       discountedPrice: discPrice,
-      discountPct: discPrice != null ? discountPct(basePrice, discPrice) : undefined,
       imageUrl: form.imageUrl,
       popular: form.tags.includes('popular'),
       prepTimeMinutes: parseInt(form.prepTimeMinutes) || 15,
@@ -834,7 +798,7 @@ function MenuTab({ items, setItems, showToast }: MenuTabProps) {
     };
 
     if (existing) {
-      setItems((prev) => prev.map((i) => i.id === existing.id ? { ...i, ...patch } : i));
+      menuStore.updateItem(existing.id, patch);
       showToast(`${patch.name} updated.`);
     } else {
       const newItem: AdminItem = {
@@ -843,15 +807,15 @@ function MenuTab({ items, setItems, showToast }: MenuTabProps) {
         availableModifiers: [] as Modifier[],
         sortOrder: items.length,
       };
-      setItems((prev) => [...prev, newItem]);
-      showToast(`${patch.name} added.`);
+      menuStore.addItem(newItem);
+      showToast(`${patch.name} added to menu.`);
     }
     setDrawerOpen(false);
   };
 
   const handleDelete = (id: string) => {
     const name = items.find((i) => i.id === id)?.name ?? 'Item';
-    setItems((prev) => prev.filter((i) => i.id !== id));
+    menuStore.deleteItem(id);
     showToast(`${name} deleted.`);
     setDrawerOpen(false);
   };
@@ -860,24 +824,22 @@ function MenuTab({ items, setItems, showToast }: MenuTabProps) {
     const src = items.find((i) => i.id === id);
     if (!src) return;
     const clone: AdminItem = { ...src, id: `copy-${Date.now()}`, name: `${src.name} (Copy)`, status: 'draft', sortOrder: items.length };
-    setItems((prev) => [...prev, clone]);
+    menuStore.addItem(clone);
     showToast(`"${src.name}" duplicated as draft.`);
   };
 
   const handleToggle86 = (id: string) => {
-    setItems((prev) => prev.map((i) => {
-      if (i.id !== id) return i;
-      showToast(i.soldOut ? `${i.name} is back.` : `${i.name} marked 86'd.`);
-      return { ...i, soldOut: !i.soldOut };
-    }));
+    const item = items.find((i) => i.id === id);
+    if (!item) return;
+    menuStore.updateItem(id, { soldOut: !item.soldOut });
+    showToast(item.soldOut ? `${item.name} is back on the menu.` : `${item.name} marked 86'd.`);
   };
 
   const handleToggleAvailable = (id: string) => {
-    setItems((prev) => prev.map((i) => {
-      if (i.id !== id) return i;
-      showToast(i.available ? `${i.name} hidden from menu.` : `${i.name} available on menu.`);
-      return { ...i, available: !i.available };
-    }));
+    const item = items.find((i) => i.id === id);
+    if (!item) return;
+    menuStore.updateItem(id, { available: !item.available });
+    showToast(item.available ? `${item.name} hidden from menu.` : `${item.name} available on menu.`);
   };
 
   const handleSelect = (id: string, checked: boolean) => {
@@ -889,20 +851,20 @@ function MenuTab({ items, setItems, showToast }: MenuTabProps) {
   };
 
   const bulkPublish = () => {
-    setItems((prev) => prev.map((i) => selected.has(i.id) ? { ...i, status: 'published' } : i));
+    menuStore.setItems(menuStore.getSnapshot().map((i) => selected.has(i.id) ? { ...i, status: 'published' as ItemStatus } : i));
     showToast(`${selected.size} items published.`);
     setSelected(new Set());
   };
 
   const bulkArchive = () => {
-    setItems((prev) => prev.map((i) => selected.has(i.id) ? { ...i, status: 'archived' } : i));
+    menuStore.setItems(menuStore.getSnapshot().map((i) => selected.has(i.id) ? { ...i, status: 'archived' as ItemStatus } : i));
     showToast(`${selected.size} items archived.`);
     setSelected(new Set());
   };
 
   const bulkDelete = () => {
     if (!window.confirm(`Delete ${selected.size} items? This cannot be undone.`)) return;
-    setItems((prev) => prev.filter((i) => !selected.has(i.id)));
+    menuStore.setItems(menuStore.getSnapshot().filter((i) => !selected.has(i.id)));
     showToast(`${selected.size} items deleted.`);
     setSelected(new Set());
   };
@@ -1027,7 +989,7 @@ function MenuTab({ items, setItems, showToast }: MenuTabProps) {
 
 export function AdminDashboard() {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
-  const [items, setItems] = useState<AdminItem[]>(() => MENU_DATABASE.map(seedItem));
+  const [items] = useAdminMenu();
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -1081,7 +1043,7 @@ export function AdminDashboard() {
         </header>
         <main className="flex-1 overflow-y-auto px-7 py-6">
           {activeTab === 'overview' && <OverviewTab items={items} />}
-          {activeTab === 'menu' && <MenuTab items={items} setItems={setItems} showToast={showToast} />}
+          {activeTab === 'menu' && <MenuTab items={items} showToast={showToast} />}
         </main>
       </div>
 

@@ -10,7 +10,8 @@ import {
   TableInfo,
 } from '../types/pos';
 import { sounds } from '../lib/sound';
-import { MENU_DATABASE, INITIAL_ORDERS, INITIAL_TABLES } from '../data/mock-data';
+import { INITIAL_ORDERS, INITIAL_TABLES } from '../data/mock-data';
+import { useLiveMenu } from '../lib/menuStore';
 import { Icons } from '../components/ui/Icons';
 import { OrderCard } from '../components/kds/OrderCard';
 import { TableMapView } from '../components/pos/TableMapView';
@@ -22,6 +23,9 @@ import { TopBar } from '../components/common/TopBar';
 import { LeftSidebar } from '../components/common/LeftSidebar';
 
 export default function KitchenDashboard() {
+  // Live menu from shared store (reflects admin changes in real-time)
+  const liveMenu = useLiveMenu();
+
   // Current active mode (Chef vs Waiter)
   const [role, setRole] = useState<RoleMode>('waiter');
 
@@ -450,8 +454,9 @@ export default function KitchenDashboard() {
   };
 
   const categories = useMemo(() => {
-    return ['All', 'Pizza', 'Steak', 'Pasta', 'Salad', 'Rice', 'Noodle'];
-  }, []);
+    const cats = Array.from(new Set(liveMenu.map((m) => m.category)));
+    return ['All', ...cats];
+  }, [liveMenu]);
 
   const activeWorkflowStep = useMemo(() => {
     if (selectedOrder && (selectedOrder.status === 'ready' || selectedOrder.status === 'served')) {
@@ -885,7 +890,7 @@ export default function KitchenDashboard() {
                     categories={categories}
                     selectedCategory={selectedMenuCategory}
                     onSelectCategory={setSelectedMenuCategory}
-                    menuItems={MENU_DATABASE}
+                    menuItems={liveMenu}
                     onSelectDish={handleSelectMenuDish}
                     activeTableLabel={
                       selectedOrder?.tableNumber ||
